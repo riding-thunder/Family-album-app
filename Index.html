@@ -1,0 +1,887 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react'; 
+import { 
+  Home, 
+  Heart, 
+  Grid, 
+  Plus, 
+  Search, 
+  MoreVertical, 
+  ArrowLeft, 
+  X, 
+  Image as ImageIcon,
+  Calendar,
+  MapPin,
+  Trash2,
+  FolderPlus,
+  Share2,
+  Info,
+  Edit3,
+  RotateCw,
+  Crop,
+  Check,
+  CheckSquare,
+  Square
+} from 'lucide-react';
+
+// --- Mock Data Generators ---
+const MOCK_ALBUMS = [
+  { id: 'album-1', title: 'Summer Vacation', cover: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80', count: 12 },
+  { id: 'album-2', title: 'Baby Noah', cover: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=400&q=80', count: 45 },
+  { id: 'album-3', title: 'Christmas 2023', cover: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=400&q=80', count: 23 },
+  { id: 'album-4', title: 'Camping Trip', cover: 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=400&q=80', count: 8 },
+];
+
+const INITIAL_PHOTOS = [
+  { id: 1, url: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=800&q=80', caption: 'School run morning', date: '2023-11-15', location: 'Home', isFavorite: true, albumId: null },
+  { id: 2, url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80', caption: 'Beach day!', date: '2023-07-20', location: 'Maui, HI', isFavorite: true, albumId: 'album-1' },
+  { id: 3, url: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80', caption: 'First steps', date: '2023-05-10', location: 'Living Room', isFavorite: false, albumId: 'album-2' },
+  { id: 4, url: 'https://images.unsplash.com/photo-1542038784456-1ea6308c6055?auto=format&fit=crop&w=800&q=80', caption: 'Family hike', date: '2023-09-02', location: 'Yosemite', isFavorite: false, albumId: 'album-4' },
+  { id: 5, url: 'https://images.unsplash.com/photo-1581952976147-5a2d15560349?auto=format&fit=crop&w=800&q=80', caption: 'Sunday Brunch', date: '2023-10-05', location: 'Downtown', isFavorite: false, albumId: null },
+  { id: 6, url: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=800&q=80', caption: 'Tree decoration', date: '2023-12-24', location: 'Grandma House', isFavorite: true, albumId: 'album-3' },
+  { id: 7, url: 'https://images.unsplash.com/photo-1596464716127-f9a0859b4bce?auto=format&fit=crop&w=800&q=80', caption: 'Water fight', date: '2023-08-15', location: 'Backyard', isFavorite: false, albumId: 'album-1' },
+  { id: 8, url: 'https://images.unsplash.com/photo-1476703993599-0035a21b17a9?auto=format&fit=crop&w=800&q=80', caption: 'Sunset feels', date: '2023-08-16', location: 'The Pier', isFavorite: true, albumId: 'album-1' },
+  { id: 9, url: 'https://images.unsplash.com/photo-1609220136736-443140cffec6?auto=format&fit=crop&w=800&q=80', caption: 'Sleeping angel', date: '2023-02-14', location: 'Nursery', isFavorite: true, albumId: 'album-2' },
+];
+
+// --- Utility Components ---
+
+const Button = ({ children, onClick, variant = 'primary', className = '', icon: Icon, ...props }) => {
+  const baseStyle = "flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all active:scale-95 touch-manipulation";
+  const variants = {
+    primary: "bg-blue-600 text-white shadow-lg shadow-blue-900/20 hover:bg-blue-500",
+    secondary: "bg-slate-700 text-slate-200 hover:bg-slate-600",
+    ghost: "bg-transparent text-slate-400 hover:text-white hover:bg-slate-800",
+    danger: "bg-red-500/10 text-red-400 hover:bg-red-500/20",
+    icon: "p-2 aspect-square rounded-full bg-slate-800 text-slate-200 hover:bg-slate-700"
+  };
+
+  return (
+    <button 
+      onClick={onClick} 
+      className={`${baseStyle} ${variants[variant]} ${className}`}
+      {...props}
+    >
+      {Icon && <Icon size={18} />}
+      {children}
+    </button>
+  );
+};
+
+const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
+  if (!isOpen) return null;
+  
+  const sizes = {
+    sm: 'max-w-sm',
+    md: 'max-w-md',
+    lg: 'max-w-lg',
+    xl: 'max-w-xl'
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className={`bg-slate-900 border border-slate-700 w-full ${sizes[size]} rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200`}>
+        <div className="flex items-center justify-between p-4 border-b border-slate-800">
+          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-white">
+            <X size={20} />
+          </button>
+        </div>
+        <div className="p-4">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Main App Component ---
+
+export default function FamilyMomentsApp() {
+  // State
+  const [activeTab, setActiveTab] = useState('photos');
+  const [photos, setPhotos] = useState(INITIAL_PHOTOS);
+  const [albums, setAlbums] = useState(MOCK_ALBUMS);
+  const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const [viewingPhoto, setViewingPhoto] = useState(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isAlbumModalOpen, setIsAlbumModalOpen] = useState(false);
+  
+  // Enhanced State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchActive, setIsSearchActive] = useState(false);
+  const [selectedPhotos, setSelectedPhotos] = useState(new Set());
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState(null);
+  const [isAlbumCoverModalOpen, setIsAlbumCoverModalOpen] = useState(false);
+  const [albumForCover, setAlbumForCover] = useState(null);
+
+  // Upload State
+  const fileInputRef = useRef(null);
+  const [newPhotoCaption, setNewPhotoCaption] = useState('');
+  const [newAlbumName, setNewAlbumName] = useState('');
+
+  // Filtering Logic with Search
+  const filteredPhotos = useMemo(() => {
+    let result = [...photos];
+    
+    // Sort by date descending (newest first)
+    result.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (activeTab === 'favorites') {
+      result = result.filter(p => p.isFavorite);
+    } else if (activeTab === 'albums' && selectedAlbum) {
+      result = result.filter(p => p.albumId === selectedAlbum.id);
+    }
+    
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(photo => 
+        photo.caption.toLowerCase().includes(query) ||
+        photo.location.toLowerCase().includes(query) ||
+        photo.date.includes(query)
+      );
+    }
+    
+    return result;
+  }, [photos, activeTab, selectedAlbum, searchQuery]);
+
+  // Actions
+  const handleLike = (e, id) => {
+    e.stopPropagation();
+    setPhotos(photos.map(p => p.id === id ? { ...p, isFavorite: !p.isFavorite } : p));
+  };
+
+  const handleDelete = (id) => {
+    if(confirm("Are you sure you want to delete this memory?")) {
+      setPhotos(photos.filter(p => p.id !== id));
+      if (viewingPhoto?.id === id) setViewingPhoto(null);
+      // Remove from selection if selected
+      const newSelection = new Set(selectedPhotos);
+      newSelection.delete(id);
+      setSelectedPhotos(newSelection);
+    }
+  };
+
+  const handleBatchDelete = () => {
+    if (selectedPhotos.size === 0) return;
+    
+    if(confirm(`Are you sure you want to delete ${selectedPhotos.size} selected photos?`)) {
+      setPhotos(photos.filter(p => !selectedPhotos.has(p.id)));
+      setSelectedPhotos(new Set());
+      setIsSelectionMode(false);
+      if (viewingPhoto && selectedPhotos.has(viewingPhoto.id)) {
+        setViewingPhoto(null);
+      }
+    }
+  };
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Basic file validation
+      if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+      }
+      
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+        alert('Please select an image smaller than 10MB');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const newPhoto = {
+          id: Date.now(),
+          url: reader.result,
+          caption: newPhotoCaption || 'New Memory',
+          date: new Date().toISOString().split('T')[0],
+          location: 'Uploaded',
+          isFavorite: false,
+          albumId: selectedAlbum ? selectedAlbum.id : null
+        };
+        setPhotos([newPhoto, ...photos]);
+        setNewPhotoCaption('');
+        setIsUploadModalOpen(false);
+      };
+      reader.onerror = () => {
+        alert('Error reading file. Please try again.');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCreateAlbum = () => {
+    if (!newAlbumName.trim()) return;
+    const newAlbum = {
+      id: `album-${Date.now()}`,
+      title: newAlbumName,
+      cover: 'https://images.unsplash.com/photo-1623284523616-a36a237bb92e?auto=format&fit=crop&w=400&q=80',
+      count: 0
+    };
+    setAlbums([...albums, newAlbum]);
+    setNewAlbumName('');
+    setIsAlbumModalOpen(false);
+  };
+
+  // Selection Mode Functions
+  const toggleSelectionMode = () => {
+    setIsSelectionMode(!isSelectionMode);
+    if (isSelectionMode) {
+      setSelectedPhotos(new Set());
+    }
+  };
+
+  const togglePhotoSelection = (e, photoId) => {
+    e.stopPropagation();
+    const newSelection = new Set(selectedPhotos);
+    if (newSelection.has(photoId)) {
+      newSelection.delete(photoId);
+    } else {
+      newSelection.add(photoId);
+    }
+    setSelectedPhotos(newSelection);
+  };
+
+  const selectAllPhotos = () => {
+    if (selectedPhotos.size === filteredPhotos.length) {
+      setSelectedPhotos(new Set());
+    } else {
+      setSelectedPhotos(new Set(filteredPhotos.map(p => p.id)));
+    }
+  };
+
+  // Photo Editing Functions
+  const openEditModal = (photo) => {
+    setEditingPhoto(photo);
+    setIsEditModalOpen(true);
+  };
+
+  const handleEditSave = () => {
+    if (!editingPhoto) return;
+    
+    setPhotos(photos.map(p => 
+      p.id === editingPhoto.id ? editingPhoto : p
+    ));
+    
+    // Update viewing photo if it's the same
+    if (viewingPhoto?.id === editingPhoto.id) {
+      setViewingPhoto(editingPhoto);
+    }
+    
+    setIsEditModalOpen(false);
+    setEditingPhoto(null);
+  };
+
+  const rotatePhoto = () => {
+    if (!editingPhoto) return;
+    // In a real app, you'd use a canvas to actually rotate the image
+    // For demo, we'll just update the caption to show the action
+    setEditingPhoto({
+      ...editingPhoto,
+      caption: editingPhoto.caption + ' (rotated)'
+    });
+  };
+
+  // Album Cover Selection
+  const openAlbumCoverModal = (album) => {
+    setAlbumForCover(album);
+    setIsAlbumCoverModalOpen(true);
+  };
+
+  const setAlbumCover = (photo) => {
+    setAlbums(albums.map(album => 
+      album.id === albumForCover.id 
+        ? { ...album, cover: photo.url }
+        : album
+    ));
+    setIsAlbumCoverModalOpen(false);
+    setAlbumForCover(null);
+  };
+
+  const openAlbum = (album) => {
+    setSelectedAlbum(album);
+    setActiveTab('albums');
+  };
+
+  const goBack = () => {
+    setSelectedAlbum(null);
+    setIsSelectionMode(false);
+    setSelectedPhotos(new Set());
+  };
+
+  // Search Functions
+  const handleSearch = (query) => {
+    setSearchQuery(query);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setIsSearchActive(false);
+  };
+
+  // --- Enhanced Views ---
+
+  // Enhanced Photo Grid View with Selection Mode
+  const PhotoGridView = () => (
+    <div className="pb-24 pt-4 px-2">
+      {/* Header Context */}
+      {selectedAlbum && (
+        <div className="flex items-center gap-3 mb-4 px-2">
+          <button onClick={goBack} className="p-2 -ml-2 rounded-full hover:bg-slate-800 text-slate-300">
+            <ArrowLeft size={24} />
+          </button>
+          <div className="flex-1">
+            <h1 className="text-xl font-bold text-white">{selectedAlbum.title}</h1>
+            <p className="text-xs text-slate-400">{filteredPhotos.length} photos</p>
+          </div>
+          {filteredPhotos.length > 0 && (
+            <div className="flex gap-2">
+              {!isSelectionMode ? (
+                <>
+                  <Button 
+                    variant="icon" 
+                    onClick={() => openAlbumCoverModal(selectedAlbum)}
+                    title="Set album cover"
+                  >
+                    <ImageIcon size={16} />
+                  </Button>
+                  <Button 
+                    variant="icon" 
+                    onClick={toggleSelectionMode}
+                    title="Select photos"
+                  >
+                    <CheckSquare size={16} />
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button 
+                    variant="icon" 
+                    onClick={selectAllPhotos}
+                    title="Select all"
+                  >
+                    {selectedPhotos.size === filteredPhotos.length ? 
+                      <CheckSquare size={16} /> : <Square size={16} />
+                    }
+                  </Button>
+                  {selectedPhotos.size > 0 && (
+                    <Button 
+                      variant="danger" 
+                      onClick={handleBatchDelete}
+                      title={`Delete ${selectedPhotos.size} photos`}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  )}
+                  <Button 
+                    variant="icon" 
+                    onClick={toggleSelectionMode}
+                    title="Cancel selection"
+                  >
+                    <X size={16} />
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Search Results Header */}
+      {searchQuery && (
+        <div className="flex items-center justify-between mb-4 px-2">
+          <p className="text-slate-400">
+            {filteredPhotos.length} results for "{searchQuery}"
+          </p>
+          <button onClick={clearSearch} className="text-slate-400 hover:text-white">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Selection Mode Header */}
+      {isSelectionMode && !selectedAlbum && (
+        <div className="flex items-center justify-between mb-4 px-2">
+          <p className="text-blue-400 font-medium">
+            {selectedPhotos.size} selected
+          </p>
+          <div className="flex gap-2">
+            <Button variant="icon" onClick={selectAllPhotos}>
+              {selectedPhotos.size === filteredPhotos.length ? 
+                <CheckSquare size={16} /> : <Square size={16} />
+              }
+            </Button>
+            {selectedPhotos.size > 0 && (
+              <Button variant="danger" onClick={handleBatchDelete}>
+                <Trash2 size={16} />
+              </Button>
+            )}
+            <Button variant="icon" onClick={toggleSelectionMode}>
+              <X size={16} />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {filteredPhotos.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 text-slate-500">
+          <ImageIcon size={48} className="mb-4 opacity-50" />
+          <p>{searchQuery ? 'No photos found matching your search' : 'No photos found here.'}</p>
+          <Button variant="ghost" className="mt-4" onClick={() => setIsUploadModalOpen(true)}>
+            Add your first photo
+          </Button>
+        </div>
+      )}
+
+      {/* Masonry-ish Grid */}
+      <div className="columns-2 md:columns-3 lg:columns-4 gap-3 space-y-3">
+        {filteredPhotos.map((photo) => (
+          <div 
+            key={photo.id} 
+            onClick={() => !isSelectionMode && setViewingPhoto(photo)}
+            className={`break-inside-avoid relative group rounded-xl overflow-hidden cursor-pointer bg-slate-800 shadow-sm transition-all ${
+              isSelectionMode ? 'hover:scale-105' : 'hover:scale-[1.02]'
+            } ${selectedPhotos.has(photo.id) ? 'ring-2 ring-blue-500 scale-105' : ''}`}
+          >
+            <img 
+              src={photo.url} 
+              alt={photo.caption}
+              className="w-full h-auto object-cover"
+              loading="lazy"
+            />
+            
+            {/* Selection Checkbox */}
+            {isSelectionMode && (
+              <div className="absolute top-2 left-2 z-20">
+                <button 
+                  onClick={(e) => togglePhotoSelection(e, photo.id)}
+                  className={`p-1 rounded-full backdrop-blur-md transition-all ${
+                    selectedPhotos.has(photo.id) 
+                      ? 'bg-blue-500 text-white' 
+                      : 'bg-black/30 text-white hover:bg-black/50'
+                  }`}
+                >
+                  {selectedPhotos.has(photo.id) ? <Check size={14} /> : <Square size={14} />}
+                </button>
+              </div>
+            )}
+            
+            {/* Overlay Gradient */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+            
+            {/* Heart Icon Overlay */}
+            <button 
+              onClick={(e) => handleLike(e, photo.id)}
+              className={`absolute top-2 right-2 p-2 rounded-full backdrop-blur-md transition-all ${
+                photo.isFavorite ? 'bg-red-500 text-white' : 'bg-black/30 text-white hover:bg-red-500/50'
+              }`}
+            >
+              <Heart size={14} fill={photo.isFavorite ? "currentColor" : "none"} />
+            </button>
+
+            {/* Caption Overlay (Bottom) */}
+            <div className="absolute bottom-0 left-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+              <p className="text-white text-sm font-medium truncate">{photo.caption}</p>
+              <p className="text-slate-300 text-xs">{photo.date}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // Enhanced Albums List View
+  const AlbumsListView = () => (
+    <div className="pb-24 pt-4 px-4">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-white">Albums</h2>
+        <Button variant="ghost" onClick={() => setIsAlbumModalOpen(true)}>
+          <Plus size={20} />
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {/* Create New Card */}
+        <button 
+          onClick={() => setIsAlbumModalOpen(true)}
+          className="aspect-square rounded-2xl border-2 border-dashed border-slate-700 flex flex-col items-center justify-center text-slate-500 hover:border-blue-500 hover:text-blue-500 transition-colors"
+        >
+          <FolderPlus size={32} className="mb-2" />
+          <span className="text-sm font-medium">New Album</span>
+        </button>
+
+        {/* Album Cards */}
+        {albums.map(album => (
+          <div 
+            key={album.id}
+            className="group relative flex flex-col gap-2 cursor-pointer"
+          >
+            <div 
+              onClick={() => openAlbum(album)}
+              className="aspect-square rounded-2xl overflow-hidden bg-slate-800 relative shadow-md"
+            >
+              <img src={album.cover} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt={album.title} />
+              <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors" />
+            </div>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-white font-medium truncate">{album.title}</h3>
+                <p className="text-slate-400 text-sm">{album.count} photos</p>
+              </div>
+              <button 
+                onClick={() => openAlbumCoverModal(album)}
+                className="p-1 text-slate-400 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Change cover"
+              >
+                <ImageIcon size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // Enhanced Lightbox with Edit Option
+  const Lightbox = () => {
+    if (!viewingPhoto) return null;
+
+    return (
+      <div className="fixed inset-0 z-50 bg-black flex flex-col animate-in fade-in duration-200">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent absolute top-0 w-full z-10">
+          <button 
+            onClick={() => setViewingPhoto(null)}
+            className="p-2 rounded-full bg-black/20 backdrop-blur-md text-white hover:bg-white/10"
+          >
+            <X size={24} />
+          </button>
+          
+          <div className="flex gap-3">
+            <button 
+              onClick={() => openEditModal(viewingPhoto)}
+              className="p-2 rounded-full text-white hover:text-blue-400"
+            >
+              <Edit3 size={24} />
+            </button>
+            <button 
+              onClick={(e) => handleLike(e, viewingPhoto.id)}
+              className={`p-2 rounded-full backdrop-blur-md transition-colors ${viewingPhoto.isFavorite ? 'text-red-500' : 'text-white'}`}
+            >
+              <Heart size={24} fill={viewingPhoto.isFavorite ? "currentColor" : "none"} />
+            </button>
+            <button 
+              onClick={() => handleDelete(viewingPhoto.id)}
+              className="p-2 rounded-full text-white hover:text-red-400"
+            >
+              <Trash2 size={24} />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Image */}
+        <div className="flex-1 flex items-center justify-center overflow-hidden relative">
+          <img 
+            src={viewingPhoto.url} 
+            alt={viewingPhoto.caption}
+            className="max-w-full max-h-full object-contain shadow-2xl"
+          />
+        </div>
+
+        {/* Bottom Info Sheet */}
+        <div className="bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-6 pb-8 rounded-t-3xl animate-in slide-in-from-bottom duration-300">
+          <div className="flex items-start justify-between mb-4">
+            <div>
+              <h2 className="text-xl font-bold text-white mb-1">{viewingPhoto.caption}</h2>
+              <div className="flex items-center gap-4 text-slate-400 text-sm">
+                <span className="flex items-center gap-1"><Calendar size={14} /> {viewingPhoto.date}</span>
+                <span className="flex items-center gap-1"><MapPin size={14} /> {viewingPhoto.location}</span>
+              </div>
+            </div>
+            <button className="text-blue-400 hover:text-blue-300">
+              <Share2 size={20} />
+            </button>
+          </div>
+          
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs border border-slate-700">Family</span>
+            <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs border border-slate-700">Vacation</span>
+            <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs border border-slate-700">Portrait</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Search Modal
+  const SearchModal = () => (
+    <Modal isOpen={isSearchActive} onClose={() => setIsSearchActive(false)} title="Search Memories">
+      <div className="space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={20} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search by caption, location, or date..."
+            className="w-full bg-slate-800 border-none rounded-lg p-3 pl-10 text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500"
+            autoFocus
+          />
+        </div>
+        
+        {searchQuery && (
+          <div className="text-sm text-slate-400">
+            {filteredPhotos.length} results found
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+
+  // Edit Photo Modal
+  const EditPhotoModal = () => (
+    <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Edit Photo" size="lg">
+      {editingPhoto && (
+        <div className="space-y-4">
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <img 
+                src={editingPhoto.url} 
+                alt={editingPhoto.caption}
+                className="w-full h-48 object-cover rounded-lg"
+              />
+            </div>
+            <div className="flex-1 space-y-4">
+              <div>
+                <label className="text-xs text-slate-400 uppercase font-semibold tracking-wider">Caption</label>
+                <input 
+                  type="text" 
+                  value={editingPhoto.caption}
+                  onChange={(e) => setEditingPhoto({...editingPhoto, caption: e.target.value})}
+                  className="w-full bg-slate-800 border-none rounded-lg p-3 text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 uppercase font-semibold tracking-wider">Location</label>
+                <input 
+                  type="text" 
+                  value={editingPhoto.location}
+                  onChange={(e) => setEditingPhoto({...editingPhoto, location: e.target.value})}
+                  className="w-full bg-slate-800 border-none rounded-lg p-3 text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex gap-2 justify-center">
+            <Button variant="secondary" onClick={rotatePhoto} icon={RotateCw}>
+              Rotate
+            </Button>
+            <Button variant="ghost" icon={Crop}>
+              Crop
+            </Button>
+          </div>
+          
+          <div className="flex gap-2 pt-4">
+            <Button variant="ghost" onClick={() => setIsEditModalOpen(false)} className="flex-1">
+              Cancel
+            </Button>
+            <Button onClick={handleEditSave} className="flex-1">
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+
+  // Album Cover Selection Modal
+  const AlbumCoverModal = () => (
+    <Modal isOpen={isAlbumCoverModalOpen} onClose={() => setIsAlbumCoverModalOpen(false)} title="Select Album Cover" size="lg">
+      {albumForCover && (
+        <div className="space-y-4">
+          <p className="text-slate-400 text-sm">
+            Choose a photo from this album to use as the cover
+          </p>
+          
+          <div className="grid grid-cols-3 gap-2 max-h-96 overflow-y-auto">
+            {photos
+              .filter(photo => photo.albumId === albumForCover.id)
+              .map(photo => (
+                <div
+                  key={photo.id}
+                  onClick={() => setAlbumCover(photo)}
+                  className="aspect-square rounded-lg overflow-hidden cursor-pointer hover:scale-105 transition-transform"
+                >
+                  <img 
+                    src={photo.url} 
+                    alt={photo.caption}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ))}
+          </div>
+          
+          {photos.filter(photo => photo.albumId === albumForCover.id).length === 0 && (
+            <div className="text-center py-8 text-slate-500">
+              <ImageIcon size={32} className="mx-auto mb-2 opacity-50" />
+              <p>No photos in this album yet</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+
+  // --- Render Layout ---
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-blue-500 selection:text-white">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+           <div className="w-8 h-8 bg-gradient-to-tr from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
+             <ImageIcon size={18} className="text-white" />
+           </div>
+           <span className="font-bold text-lg text-white tracking-tight">Moments</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsSearchActive(true)}
+            className="p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-900"
+          >
+            <Search size={20} />
+          </button>
+          {activeTab === 'photos' && filteredPhotos.length > 0 && (
+            <button 
+              onClick={toggleSelectionMode}
+              className={`p-2 rounded-full transition-colors ${
+                isSelectionMode 
+                  ? 'text-blue-400 bg-blue-500/20' 
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+              }`}
+            >
+              <CheckSquare size={20} />
+            </button>
+          )}
+          <button 
+            onClick={() => setIsUploadModalOpen(true)}
+            className="p-2 text-blue-400 hover:text-blue-300 rounded-full bg-blue-500/10 hover:bg-blue-500/20"
+          >
+            <Plus size={20} />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="max-w-4xl mx-auto">
+        {activeTab === 'photos' && <PhotoGridView />}
+        {activeTab === 'favorites' && (
+          <>
+            <div className="px-4 pt-6 mb-2">
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <Heart className="text-red-500 fill-red-500" size={24} /> Favorites
+              </h2>
+            </div>
+            <PhotoGridView />
+          </>
+        )}
+        {activeTab === 'albums' && (selectedAlbum ? <PhotoGridView /> : <AlbumsListView />)}
+      </main>
+
+      {/* Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-slate-950/90 backdrop-blur-lg border-t border-slate-800 pb-safe pt-2 px-6 z-40">
+        <div className="flex items-center justify-around max-w-md mx-auto h-14">
+          <button 
+            onClick={() => { setActiveTab('photos'); setSelectedAlbum(null); setIsSelectionMode(false); setSelectedPhotos(new Set()); }}
+            className={`flex flex-col items-center gap-1 transition-colors ${activeTab === 'photos' ? 'text-blue-500' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Home size={24} strokeWidth={activeTab === 'photos' ? 2.5 : 2} />
+            <span className="text-[10px] font-medium">Photos</span>
+          </button>
+          
+          <button 
+            onClick={() => { setActiveTab('albums'); setSelectedAlbum(null); setIsSelectionMode(false); setSelectedPhotos(new Set()); }}
+            className={`flex flex-col items-center gap-1 transition-colors ${activeTab === 'albums' ? 'text-blue-500' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Grid size={24} strokeWidth={activeTab === 'albums' ? 2.5 : 2} />
+            <span className="text-[10px] font-medium">Albums</span>
+          </button>
+          
+          <button 
+            onClick={() => { setActiveTab('favorites'); setSelectedAlbum(null); setIsSelectionMode(false); setSelectedPhotos(new Set()); }}
+            className={`flex flex-col items-center gap-1 transition-colors ${activeTab === 'favorites' ? 'text-blue-500' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Heart size={24} strokeWidth={activeTab === 'favorites' ? 2.5 : 2} />
+            <span className="text-[10px] font-medium">For You</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Upload Modal */}
+      <Modal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} title="Add Memory">
+        <div className="flex flex-col gap-4">
+          <div 
+            onClick={() => fileInputRef.current?.click()}
+            className="h-32 rounded-xl border-2 border-dashed border-slate-700 hover:border-blue-500 bg-slate-800/50 flex flex-col items-center justify-center cursor-pointer transition-colors"
+          >
+            <Plus size={32} className="text-slate-500 mb-2" />
+            <span className="text-sm text-slate-400">Tap to select photo</span>
+          </div>
+          <input 
+            type="file" 
+            ref={fileInputRef}
+            className="hidden" 
+            accept="image/*"
+            onChange={handleFileUpload} 
+          />
+          <div className="space-y-1">
+            <label className="text-xs text-slate-400 uppercase font-semibold tracking-wider">Caption</label>
+            <input 
+              type="text" 
+              value={newPhotoCaption}
+              onChange={(e) => setNewPhotoCaption(e.target.value)}
+              placeholder="E.g., Birthday Party..."
+              className="w-full bg-slate-800 border-none rounded-lg p-3 text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          {selectedAlbum && (
+             <p className="text-xs text-blue-400">Adding to album: {selectedAlbum.title}</p>
+          )}
+          <Button onClick={() => fileInputRef.current?.click()} className="w-full">
+            Select & Upload
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Create Album Modal */}
+      <Modal isOpen={isAlbumModalOpen} onClose={() => setIsAlbumModalOpen(false)} title="Create Album">
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-xs text-slate-400 uppercase font-semibold tracking-wider">Album Name</label>
+            <input 
+              type="text" 
+              value={newAlbumName}
+              onChange={(e) => setNewAlbumName(e.target.value)}
+              placeholder="E.g., Summer Vacation 2024"
+              className="w-full bg-slate-800 border-none rounded-lg p-3 text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <Button onClick={handleCreateAlbum} className="w-full">
+            Create Album
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Enhanced Modals */}
+      <SearchModal />
+      <EditPhotoModal />
+      <AlbumCoverModal />
+      <Lightbox />
+    </div>
+  );
+}
